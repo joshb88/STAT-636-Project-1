@@ -13,6 +13,8 @@ format:
     code-summary: "Show R code"
     embed-resources: true
     theme: cosmo
+params:
+  refresh_results: false
 execute:
   echo: true
   message: false
@@ -49,6 +51,31 @@ theme_set(theme_minimal(base_size = 12))
 type_colors <- c("Web" = "#2878A5", "ML" = "#D87528")
 fmt <- function(x, digits = 2) formatC(x, format = "f", digits = digits)
 fmt_p <- function(x) format.pval(x, digits = 3, eps = 0.001)
+
+# Save expensive results separately from document formatting.
+saved_result <- function(name, inputs, compute, packages) {
+  calculation <- substitute(compute)
+  key <- digest::digest(list(
+    inputs = inputs, calculation = calculation,
+    R = as.character(getRversion()),
+    packages = vapply(packages, function(pkg) {
+      as.character(utils::packageVersion(pkg))
+    }, character(1))
+  ), algo = "sha256")
+  path <- file.path("report_results", paste0(name, ".rds"))
+  if (!isTRUE(params$refresh_results) && file.exists(path)) {
+    saved <- tryCatch(readRDS(path), error = function(e) NULL)
+    if (is.list(saved) && identical(saved$key, key)) {
+      message("Reusing saved result: ", name)
+      return(saved$value)
+    }
+  }
+  message("Computing and saving result: ", name)
+  value <- eval(calculation, envir = parent.frame())
+  dir.create("report_results", showWarnings = FALSE)
+  saveRDS(list(key = key, value = value), path)
+  value
+}
 ```
 
 # Data and network construction
@@ -57,7 +84,7 @@ The [Stanford SNAP GitHub Social Network dataset](https://snap.stanford.edu/data
 
 Profile features are supplied as anonymized indices rather than named variables. We therefore use them as binary indicators and do not interpret particular coefficients as employer or location effects.
 
-The following chunk downloads the original ZIP to temporary R-session storage. No separate data or results folders are needed. Node IDs are used explicitly to align labels, network measures, and profile features.
+The following chunk downloads the original ZIP to temporary R-session storage. Expensive calculations are saved automatically in a local `report_results` folder for reuse. Node IDs are used explicitly to align labels, network measures, and profile features.
 
 ```{r}
 #| label: load-data
@@ -87,6 +114,9 @@ nodes <- nodes[node_order, ]
 developer_type <- nodes$ml_target + 1L
 n_nodes <- vcount(g)
 n_edges <- ecount(g)
+# Hash graph contents in vertex order, excluding igraph's internal state.
+graph_inputs <- list(vertices = V(g)$name,
+                     edges = as_edgelist(g, names = FALSE))
 
 network_summary <- data.frame(
   Measure = c("Developers", "Mutual follower relationships", "Web developers",
@@ -151,12 +181,17 @@ We measure local clustering (the fraction of possible neighbor-to-neighbor conne
 
 ```{r}
 #| label: centrality
-#| cache: true
-#| cache.extra: !expr digest::digest(list(g, eda_df))
-eda_df$clustering <- transitivity(g, type = "local", isolates = "zero")
-eda_df$pagerank <- page_rank(g)$vector
-eda_df$betweenness <- betweenness(g, directed = FALSE, normalized = TRUE)
-eda_df$eigenvector <- eigen_centrality(g)$vector
+centrality_values <- saved_result("centrality", graph_inputs, {
+  list(
+    clustering = transitivity(g, type = "local", isolates = "zero"),
+    pagerank = page_rank(g)$vector,
+    betweenness = betweenness(g, directed = FALSE, normalized = TRUE),
+    eigenvector = eigen_centrality(g)$vector
+  )
+}, packages = "igraph")
+for (metric in names(centrality_values)) {
+  eda_df[[metric]] <- centrality_values[[metric]]
+}
 centrality_summary <- eda_df |>
   group_by(developer) |>
   summarise(across(c(clustering, pagerank, betweenness, eigenvector), median),
@@ -272,13 +307,16 @@ This uses the network as a whole rather than treating its edges as independent o
 
 ```{r}
 #| label: permutation-test
-#| cache: true
-#| cache.extra: !expr digest::digest(list(g, developer_type, observed_assortativity))
-set.seed(636)
 B <- 999L
-permuted_assortativity <- replicate(B, {
-  assortativity_nominal(g, types = sample(developer_type), directed = FALSE)
-})
+permutation_seed <- 636L
+permuted_assortativity <- saved_result("permutations",
+  list(graph = graph_inputs, labels = developer_type,
+       B = B, seed = permutation_seed), {
+    set.seed(permutation_seed)
+    replicate(B, {
+      assortativity_nominal(g, types = sample(developer_type), directed = FALSE)
+    })
+  }, packages = "igraph")
 n_exceed <- sum(permuted_assortativity >= observed_assortativity)
 permutation_p <- (1 + n_exceed) / (B + 1)
 homophily_results <- data.frame(
@@ -322,25 +360,31 @@ The scree plot indicates an elbow at $d=5$ (the green line), providing a choice 
 
 ```{r}
 #| label: spectral-features
-#| cache: true
-#| cache.extra: !expr digest::digest(g)
-set.seed(42)
-adjacency_spectrum <- spectrum(
-  g, algorithm = "arpack", which = list(pos = "lm", howmany = 40)
-)
-top_evals <- sort(abs(adjacency_spectrum$values), decreasing = TRUE)
-optimal_d <- dim_select(top_evals)
 d_chosen <- 5L
+spectral_seed <- 42L
+spectral_values <- saved_result("spectral-features",
+  list(graph = graph_inputs, dimensions = d_chosen, seed = spectral_seed), {
+    set.seed(spectral_seed)
+    adjacency_spectrum <- spectrum(
+      g, algorithm = "arpack", which = list(pos = "lm", howmany = 40)
+    )
+    top_evals <- sort(abs(adjacency_spectrum$values), decreasing = TRUE)
+    optimal_d <- dim_select(top_evals)
 
-# Reuse igraph's sparse spectral implementation; no dense adjacency matrix.
-# cvec = 0 specifies the original, unaugmented adjacency matrix.
-set.seed(42)
-ase_result <- embed_adjacency_matrix(
-  g, no = d_chosen, weights = NA, which = "lm", scaled = TRUE,
-  cvec = rep(0, vcount(g))
-)
-ase_matrix <- ase_result$X
-colnames(ase_matrix) <- paste0("ASE_Dim", seq_len(d_chosen))
+    # Reuse igraph's sparse spectral implementation; no dense adjacency matrix.
+    # cvec = 0 specifies the original, unaugmented adjacency matrix.
+    set.seed(spectral_seed)
+    ase_result <- embed_adjacency_matrix(
+      g, no = d_chosen, weights = NA, which = "lm", scaled = TRUE,
+      cvec = rep(0, vcount(g))
+    )
+    ase_matrix <- ase_result$X
+    colnames(ase_matrix) <- paste0("ASE_Dim", seq_len(d_chosen))
+    list(top_evals = top_evals, optimal_d = optimal_d, ase_matrix = ase_matrix)
+  }, packages = "igraph")
+top_evals <- spectral_values$top_evals
+optimal_d <- spectral_values$optimal_d
+ase_matrix <- spectral_values$ase_matrix
 stopifnot(nrow(ase_matrix) == nrow(eda_df), all(is.finite(ase_matrix)))
 ```
 
@@ -418,16 +462,19 @@ for (label in c(0, 1)) {
 
 ```{r}
 #| label: fit-models
-#| cache: true
-#| cache.extra: !expr digest::digest(list(feature_matrix, network_matrix, combined_matrix, train_index, test_index, y_train, y_test, fold_id))
 predictor_sets <- list("Profile only" = feature_matrix,
                        "Network only" = network_matrix,
                        "Combined" = combined_matrix)
-fits <- lapply(predictor_sets, function(x) {
-  cv.glmnet(x[train_index, , drop = FALSE], y_train,
-            family = "binomial", alpha = 1, standardize = TRUE,
-            foldid = fold_id, type.measure = "auc")
-})
+fits <- saved_result("classification-models",
+  list(predictors = lapply(predictor_sets, function(x) {
+         x[train_index, , drop = FALSE]
+       }), labels = y_train, folds = fold_id), {
+    lapply(predictor_sets, function(x) {
+      cv.glmnet(x[train_index, , drop = FALSE], y_train,
+                family = "binomial", alpha = 1, standardize = TRUE,
+                foldid = fold_id, type.measure = "auc")
+    })
+  }, packages = c("glmnet", "Matrix"))
 test_probabilities <- lapply(names(predictor_sets), function(model) {
   as.numeric(predict(fits[[model]],
     newx = predictor_sets[[model]][test_index, , drop = FALSE],
@@ -541,7 +588,15 @@ The next analysis priorities are to assess homophily conditional on degree, eval
 
 Render this file using RStudio's **Render** button or run `quarto render "GitHub Report.qmd"` from this directory. The output is an HTML report with a table of contents, equations, tables, figures, and expandable code. The prose lives directly in this document; numeric results are inserted from executed R objects.
 
-The first render requires internet access for the SNAP download. Required R packages are `dplyr`, `ggplot2`, `igraph`, `jsonlite`, `Matrix`, `glmnet`, `pROC`, `PRROC`, `knitr`, and `rmarkdown`. PDF output can be added later with a LaTeX installation.
+Expensive results are stored as four `.rds` files in `report_results/`.
+Later renders reuse them when the calculation code, inputs, relevant package
+versions, and R version match. Prose and heading-numbering changes do not trigger
+recomputation. To rebuild all saved results, run
+`quarto render "GitHub Report.qmd" -P refresh_results:true`.
+The first render after this change computes and saves all four results; the old
+knitr caches are not imported. Deleting `report_results/` also forces a rebuild.
+
+The first render requires internet access for the SNAP download. Required R packages are `dplyr`, `ggplot2`, `igraph`, `jsonlite`, `Matrix`, `glmnet`, `pROC`, `PRROC`, `knitr`, `digest`, and `rmarkdown`. PDF output can be added later with a LaTeX installation.
 
 ```{r}
 #| label: session-info
