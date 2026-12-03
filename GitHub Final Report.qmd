@@ -1,0 +1,325 @@
+---
+title: "Developer Specialization in the GitHub Social Network"
+author:
+  - John Whitney
+  - Josh Boehm
+  - Neil Roche
+format:
+  pdf:
+    documentclass: article
+    papersize: letter
+    fontsize: 11pt
+    geometry:
+      - margin=1in
+    linestretch: 1.0
+    toc: false
+    number-sections: false
+    fig-width: 6
+    fig-height: 3
+    fig-pos: H
+    fig-cap-location: bottom
+    tbl-cap-location: top
+    colorlinks: true
+header-includes:
+  - \usepackage{hanging}
+execute:
+  echo: false
+  message: false
+  warning: false
+  error: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+
+library(dplyr)
+library(ggplot2)
+library(knitr)
+library(pROC)
+library(PRROC)
+
+results <- readRDS(
+  "report_results/final_report_data.rds"
+)
+
+theme_set(theme_minimal(base_size = 10))
+
+type_colors <- c(
+  "Web" = "#2878A5",
+  "ML" = "#D87528"
+)
+
+fmt <- function(x, digits = 2) {
+  formatC(x, format = "f", digits = digits)
+}
+
+fmt_p <- function(x) {
+  format.pval(x, digits = 3, eps = 0.001)
+}
+
+# Aliases for the original plotting code; no network or model calculations.
+eda_df <- results$plotting_data
+permuted_assortativity <- results$rq3$permuted_assortativity
+observed_assortativity <- results$rq3$observed_assortativity
+top_evals <- results$rq4$top_evals
+roc_objects <- results$rq5$roc_objects
+test_auc <- results$rq5$test_auc
+pr_q4 <- results$rq4$pr_object
+q4_pr_baseline <- results$rq4$pr_baseline
+```
+
+# 1. Introduction and Research Objectives
+
+Using the [Stanford SNAP GitHub Social Network dataset](https://snap.stanford.edu/data/github-social.html), we investigate whether web developers and machine learning (ML) developers have measurably different positions or exhibit different connection patterns within the GitHub social network. Nodes represent GitHub developers classified by job title and the edges represent mutual follower relationships between developers. Although the dataset was originally used to predict whether a GitHub user is a web or a ML developer, we use it to investigate structural differences between these groups focusing on network centrality, clustering and homophily. Additionally, we evaluate whether network characteristics provide predictive information about developer type beyond user attributes using statistical and network analysis methods from the course. More specifically, we address the following research questions:
+
+1.  Do ML and web developers differ in their average number of connections?
+
+2.  Do these groups differ in clustering and centrality?
+
+3.  Do developers of the same type connect more often than expected by chance?
+
+4.  Can network characteristics predict developer type?
+
+5.  Does network information improve prediction beyond profile attributes?
+
+# 2. Data and Network Construction
+
+We utilize the [Stanford SNAP GitHub Social Network dataset](https://snap.stanford.edu/data/github-social.html) (collected in June 2019) which consists of 37,700 developers who starred at least ten repositories (nodes) and 289,003 mutual follower relationships (undirected edges). The dataset consists of 27,961 web developers and 9,739 ML developers. Developer type is derived from job titles. We interpret `ml_target = 0` as web and `ml_target = 1` as ML, following the original analysis.
+
+Node attributes include anonymized binary features derived from location, repositories starred, employer, and email address. The specific meanings of individual feature indices are not provided, so we cannot interpret particular coefficients as specific effects. The network contains no edge features.
+
+# 3. Statistical Methodology
+
+## 3.1 Structural Differences (RQ1-RQ2)
+
+<!-- Explain degree, centrality, tests and limitations. -->
+
+## 3.2 Developer-Type Homophily (RQ3)
+
+<!-- Explain mixing, assortativity and random-label permutation test. -->
+
+## 3.3 Predictive Modeling (RQ4-RQ5)
+
+<!-- Explain ASE, LASSO, shared validation, and transductive setting. See @tbl-predictor-sets and @fig-spectral-scree. -->
+
+# 4. Results
+
+## 4.1 Structural Differences (RQ1–RQ2)
+
+<!-- Discuss @tbl-degree-summary, @tbl-degree-tests, @fig-degree, @tbl-centrality-summary, @tbl-centrality-tests, @fig-clustering and @fig-pagerank as relevant. -->
+
+## 4.2 Developer-Type Homophily (RQ3)
+
+## 4.3 Predictive Modeling (RQ4–RQ5)
+
+<!-- Discuss @tbl-q4-coefficients, @tbl-q4-performance, @fig-q4-roc, @fig-q4-pr, @tbl-model-comparison and @fig-roc as relevant. -->
+
+# 5. Discussion and Conclusion
+
+The report separates descriptive group differences, random-label evidence about homophily, and predictive comparisons. These answer related but distinct questions. Conventional node-level tests and random train/test splits require particular care because developers are connected.
+
+The next analysis priorities are:
+
+- Assess homophily conditional on degree
+
+- Evaluate model stability with splits that reflect the intended prediction setting
+
+- Examine minority-class performance.
+
+Note that our conclusions concern the observed 2019 network rather than all GitHub users or current developer behavior.
+
+{{< pagebreak >}}
+
+# References
+
+\begin{hangparas}{0.5in}{1}
+
+Arroyo, J. (2026). \textit{STAT 636: Multivariate analysis and statistical learning for network data} [Lecture notes]. Department of Statistics, Texas A\&M University. Canvas. \url{https://canvas.tamu.edu}
+
+Google. (2026). \textit{Gemini} [Large language model]. \url{https://gemini.google.com}
+
+Kolaczyk, E. D., \& Csárdi, G. (2014). \textit{Statistical analysis of network data with R} (Vol. 65). Springer.
+
+Leskovec, J., \& Krevl, A. (2014). \textit{SNAP datasets: Stanford large network dataset collection} [Data set]. Stanford University. \url{https://snap.stanford.edu/data/github-social.html}
+
+Rozemberczki, B., Allen, C., \& Sarkar, R. (2021). Multi-scale attributed node embedding. \textit{Journal of Complex Networks, 9}(2), Article cnab014. \url{https://doi.org/10.1093/comnet/cnab014}
+
+\end{hangparas}
+
+# AI Disclosure Statement
+
+# Authors' Contributions
+
+{{< pagebreak >}}
+
+# Appendix
+
+## A. Network Overview
+
+```{r}
+#| label: tbl-network-summary
+#| tbl-cap: "Characteristics of the observed network."
+kable(results$network$summary, row.names = FALSE)
+```
+
+## B. RQ1: Number of Connections
+
+```{r}
+#| label: tbl-degree-summary
+#| tbl-cap: "Degree distribution by developer type."
+kable(results$rq1$degree_summary, digits = 2, row.names = FALSE)
+```
+
+```{r}
+#| label: tbl-degree-tests
+#| tbl-cap: "Exploratory degree comparisons."
+w <- results$rq1$wilcoxon
+t <- results$rq1$welch
+kable(data.frame(
+  Test = c("Wilcoxon: degree", "Welch: log(1 + degree)"),
+  Statistic = c(unname(w$statistic), unname(t$statistic)),
+  `Conventional p-value` = c(fmt_p(w$p.value), fmt_p(t$p.value)),
+  check.names = FALSE
+), digits = 3, row.names = FALSE)
+```
+
+```{r}
+#| label: fig-degree
+#| fig-cap: "Degree by developer type. The vertical axis uses log10(degree + 1)."
+ggplot(eda_df, aes(developer, log10(degree + 1), fill = developer)) +
+  geom_boxplot(outlier.alpha = 0.15) +
+  scale_fill_manual(values = type_colors, guide = "none") +
+  labs(x = "Developer type", y = "log10(degree + 1)")
+```
+
+## C. RQ2: Clustering and Centrality
+
+```{r}
+#| label: tbl-centrality-summary
+#| tbl-cap: "Median clustering and centrality by developer type."
+kable(results$rq2$centrality_summary, digits = 6, row.names = FALSE)
+```
+
+```{r}
+#| label: tbl-centrality-tests
+#| tbl-cap: "Exploratory Wilcoxon comparisons; network dependence remains unaccounted for."
+kable(data.frame(
+  Measure = results$rq2$metrics,
+  `Conventional p-value` = vapply(results$rq2$p_values, fmt_p, character(1)),
+  `Holm-adjusted p-value` = vapply(results$rq2$adjusted_p_values, fmt_p, character(1)),
+  check.names = FALSE
+), row.names = FALSE)
+```
+
+```{r}
+#| label: fig-clustering
+#| fig-cap: "Distribution of local clustering by developer type."
+ggplot(eda_df, aes(developer, clustering, fill = developer)) +
+  geom_boxplot(outlier.alpha = 0.15) +
+  scale_fill_manual(values = type_colors, guide = "none") +
+  labs(x = "Developer type", y = "Local clustering coefficient")
+```
+
+```{r}
+#| label: fig-pagerank
+#| fig-cap: "PageRank by developer type on a logarithmic scale."
+ggplot(eda_df, aes(developer, pagerank, fill = developer)) +
+  geom_boxplot(outlier.alpha = 0.15) + scale_y_log10() +
+  scale_fill_manual(values = type_colors, guide = "none") +
+  labs(x = "Developer type", y = "PageRank (log scale)")
+```
+
+## D. RQ3: Developer-Type Homophily
+
+```{r}
+#| label: tbl-mixing
+#| tbl-cap: "Observed mixing and expectations under random labeling."
+kable(results$rq3$mixing_summary, digits = 2, row.names = FALSE)
+```
+
+```{r}
+#| label: tbl-homophily
+#| tbl-cap: "Random-label permutation test of assortativity."
+kable(results$rq3$homophily_results, row.names = FALSE)
+```
+
+```{r}
+#| label: fig-permutation
+#| fig-cap: "Assortativity after randomly shuffling developer labels. The red line marks the observed value."
+ggplot(data.frame(assortativity = permuted_assortativity), aes(assortativity)) +
+  geom_histogram(bins = 40, fill = "#2878A5", color = "white") +
+  geom_vline(xintercept = observed_assortativity, color = "firebrick", linewidth = 1) +
+  labs(x = "Categorical assortativity", y = "Number of permutations")
+```
+
+## E. RQ4: Network-Only Classification
+
+```{r}
+#| label: fig-spectral-scree
+#| fig-cap: "The 40 largest absolute adjacency eigenvalues, with candidate embedding dimensions."
+plot(top_evals, type = "b", pch = 19, col = "#2878A5",
+     xlab = "Eigenvalue index", ylab = "Absolute eigenvalue",
+     main = "GitHub adjacency spectrum")
+abline(v = c(3, 5, 10), col = c("firebrick", "forestgreen", "blue"), lty = 2)
+legend("topright", c("d = 3", "d = 5 (selected)", "d = 10"),
+       col = c("firebrick", "forestgreen", "blue"), lty = 2, bty = "n")
+```
+
+| Model | Predictors |
+|------------------------------------|------------------------------------|
+| Profile only | Supplied binary profile features |
+| Network only | Degree, clustering, PageRank, betweenness, eigenvector centrality, five ASE coordinates |
+| Combined | Both sets of predictors |
+
+: Predictor sets for the three LASSO models.
+
+```{r}
+#| label: tbl-q4-coefficients
+#| tbl-cap: "Network-only lasso coefficients; zero indicates a predictor excluded by the penalty."
+coef_table <- results$rq4$coefficients
+names(coef_table) <- c("Predictor", "Coefficient", "Coefficient per training SD")
+kable(coef_table, digits = 4, row.names = FALSE)
+```
+
+```{r}
+#| label: tbl-q4-performance
+#| tbl-cap: "Held-out network-only performance, treating ML as the positive class."
+kable(data.frame(
+  Measure = c("Test ROC-AUC", "Test PR-AUC", "Test ML prevalence (PR baseline)"),
+  Value = c(results$rq4$roc_auc, results$rq4$pr_auc, q4_pr_baseline)
+), digits = 4, row.names = FALSE)
+```
+
+```{r}
+#| label: fig-q4-roc
+#| fig-cap: "Held-out ROC curve for the network-only model."
+plot(roc_objects[["Network only"]], col = "#D87528", lwd = 2,
+     legacy.axes = TRUE, main = "Question 4: Network-only ROC curve")
+```
+
+```{r}
+#| label: fig-q4-pr
+#| fig-cap: "Held-out precision-recall curve for ML developers; the dashed line marks test-set ML prevalence."
+plot(pr_q4, color = "#2878A5", main = "Question 4: Precision-recall curve")
+abline(h = q4_pr_baseline, lty = 2, col = "gray40")
+```
+
+## F. RQ5: Predictive Model Comparison
+
+```{r}
+#| label: tbl-model-comparison
+#| tbl-cap: "Held-out performance on the same test developers."
+kable(results$rq5$model_comparison, digits = 4, row.names = FALSE)
+```
+
+```{r}
+#| label: fig-roc
+#| fig-cap: "Test-set ROC curves for the three predictor sets."
+roc_colors <- c("#2878A5", "#D87528", "#31844A")
+plot(roc_objects[[1]], col = roc_colors[1], lwd = 2, legacy.axes = TRUE,
+     main = "Predicting ML developer labels")
+for (i in 2:3) lines(roc_objects[[i]], col = roc_colors[i], lwd = 2)
+legend("bottomright", sprintf("%s (AUC %.3f)", names(test_auc), test_auc),
+       col = roc_colors, lwd = 2, bty = "n", cex = 0.8)
+```

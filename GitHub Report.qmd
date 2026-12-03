@@ -603,3 +603,104 @@ The first render requires internet access for the SNAP download. Required R pack
 #| code-fold: true
 sessionInfo()
 ```
+
+
+```{r}
+#| label: export-final-report
+#| include: false
+
+final_report_data <- list(
+
+  # Network overview
+  network = list(
+    summary = network_summary,
+    n_nodes = n_nodes,
+    n_edges = n_edges,
+    group_sizes = group_sizes,
+    web_fraction = mean(nodes$ml_target == 0),
+    ml_fraction = mean(nodes$ml_target == 1)
+  ),
+
+  # RQ1: Number of connections
+  rq1 = list(
+    degree_summary = degree_summary,
+    wilcoxon = degree_wilcox,
+    welch = degree_welch
+  ),
+
+  # RQ2: Clustering and centrality
+  rq2 = list(
+    centrality_summary = centrality_summary,
+    metrics = metrics,
+    p_values = centrality_p,
+    adjusted_p_values = p.adjust(centrality_p, "holm")
+  ),
+
+  # RQ3: Developer-type homophily
+  rq3 = list(
+    mixing_summary = mixing_summary,
+    same_type_fraction = same_type_fraction,
+    expected_same = expected_same,
+    observed_assortativity = observed_assortativity,
+    permuted_assortativity = permuted_assortativity,
+    permutation_p = permutation_p,
+    n_exceed = n_exceed,
+    B = B,
+    homophily_results = homophily_results
+  ),
+
+  # RQ4: Network-only classification
+  rq4 = list(
+    top_evals = top_evals,
+    optimal_d = optimal_d,
+    d_chosen = d_chosen,
+    coefficients = data.frame(
+      Predictor = rownames(q4_coefficients),
+      Coefficient = q4_coefficients[, 1],
+      Standardized = q4_standardized,
+      row.names = NULL
+    ),
+    roc_auc = unname(test_auc["Network only"]),
+    pr_auc = pr_q4$auc.integral,
+    pr_baseline = q4_pr_baseline,
+    pr_object = pr_q4
+  ),
+
+  # RQ5: Predictive model comparison
+  rq5 = list(
+    model_comparison = model_comparison,
+    test_auc = test_auc,
+    roc_objects = roc_objects,
+    test_probabilities = test_probabilities,
+    y_test = y_test,
+    auc_improvement = unname(
+      test_auc["Combined"] - test_auc["Profile only"]
+    )
+  ),
+
+  # Data for recreating figures
+  plotting_data = eda_df |>
+    select(-id),
+
+  # Reproducibility
+  metadata = list(
+    exported_at = Sys.time(),
+    n_train = length(train_index),
+    n_test = length(test_index),
+    permutation_seed = permutation_seed,
+    spectral_seed = spectral_seed,
+    classification_seed = 42L,
+    session_info = sessionInfo()
+  )
+)
+
+# Create results directory if needed
+dir.create("report_results", showWarnings = FALSE)
+
+# Save report-ready results
+saveRDS(
+  final_report_data,
+  file = "report_results/final_report_data.rds"
+)
+```
+
