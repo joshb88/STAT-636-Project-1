@@ -1,4 +1,14 @@
-report_results/
+# Ignore intermediate computational results
+report_results/*
+
+# Include data required for the final written report
+!report_results/final_report_data.rds
+
+# Quarto generated files
 GitHub-Report_cache/
 GitHub-Report_files/
 .quarto/
+
+# Local RStudio and macOS files
+.Rproj.user/
+.DS_Store
