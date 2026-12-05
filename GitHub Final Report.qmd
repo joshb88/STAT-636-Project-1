@@ -93,7 +93,11 @@ Node attributes include anonymized binary features derived from location, reposi
 
 ## 3.1 Structural Differences (RQ1-RQ2)
 
-<!-- Explain degree, centrality, tests and limitations. -->
+The initial aspect of our analysis plan is comparing the degree, clustering, and centrality for all nodes. A developer’s degree is the number of other developers to whom they are connected. We also measured local clustering (the fraction of possible neighbor-to-neighbor connections present) along with PageRank (a ranking factor that indicates how much "importance" or "random-walk traffic" flows into them from other well-connected node), betweenness (how often a node sits on the shortest paths between other pairs of nodes in a network), and eigenvector centrality (a node's influence in a network based on how central its neighbors are). These descriptive measures are meant to contextualize other findings later in this report, rather than provide a definitive answer on the structure of this dataset.
+
+For the comparison of degree, we summarized our results separately by developer type and use a logarithmic scale in the plot to display the long upper tail. The Wilcoxon rank-sum test does not require normally distributed observations. Given the highly skewed degree distributions, we used this test to compare the two developer groups. The Wilcoxon test is not generally a test of medians alone; the log transformation does not guarantee normality. Because Welch's test compares the means on the log-transformed degree scale without assuming they have equal variances or equal sample sizes, we used this test as a secondary test of comparison. Both procedures assume independent observations, an assumption that may fail for connected developers. Their conventional p-values therefore require caution.
+
+For the comparisons for the second research question, these measures capture different aspects of local cohesion and network position. Local clustering is assigned zero for nodes with fewer than two neighbors. Holm adjustment addresses the four comparisons within this section, but does not correct network dependence. We also treat these results as exploratory evidence about the observed graph.
 
 ## 3.2 Developer-Type Homophily (RQ3)
 
@@ -103,17 +107,25 @@ Node attributes include anonymized binary features derived from location, reposi
 
 <!-- Explain ASE, LASSO, shared validation, and transductive setting. See @tbl-predictor-sets and @fig-spectral-scree. -->
 
+We used Lasso logistic regression to predict whether a user is a web or ML developer using network centrality measures, ASE coordinates, and a combination of both. We used a 70/30 train/test split and cross-validation within the training set to select lambda. We standardized the predictors using the training data and used the same standardization parameters to the test data. Since our goal was to predict developer types within an existing network, we kept the full network structure when calculating centrality measures and ASE coordinates withholding the test labels. We evaluated the models using a separate test set.
+
 # 4. Results
 
 ## 4.1 Structural Differences (RQ1–RQ2)
 
 <!-- Discuss @tbl-degree-summary, @tbl-degree-tests, @fig-degree, @tbl-centrality-summary, @tbl-centrality-tests, @fig-clustering and @fig-pagerank as relevant. -->
 
+Web developers exhibited higher connectivity than machine learning developers, with a mean degree of 17.7 compared to 8.63 and a median degree of 6 compared to 4. While both groups exhibited right-skewed degree distributions, web developers demonstrated considerably greater variability (SD = 92.8 versus 22.3). The larger relative difference in means than medians suggests that highly connected web developers may contribute disproportionately to the difference in average connectivity. Nevertheless, the difference in median degree indicates that this pattern extends beyond extreme observations. Both the Wilcoxon rank-sum test and Welch's test on log-transformed degree yielded significant results ($p < 0.001$), providing consistent exploratory evidence of differences in connectivity between developer types.
+
+Differences between developer types extended beyond degree to all four additional network characteristics. Web developers exhibited approximately twice the median local clustering coefficient of machine learning developers (0.110 versus 0.0545), suggesting more interconnected local neighborhoods. Web developers also exhibited higher median PageRank, betweenness, and eigenvector centrality, with the largest relative differences observed in betweenness (3.57 times) and eigenvector centrality (5.77 times). These findings suggest that web developers tend to occupy more prominent structural positions within the observed network, both in connecting different nodes and in connecting to other central developers. All four comparisons remained statistically significant following Holm adjustment ($p < 0.001$). However, some of these differences may reflect the higher degree observed among web developers rather than distinct associations with developer specialization. Although network dependence limits conventional statistical inference, the consistent descriptive differences across these measures motivate further investigation into developer mixing patterns and the predictive utility of network structure.
+
 ## 4.2 Developer-Type Homophily (RQ3)
 
 ## 4.3 Predictive Modeling (RQ4–RQ5)
 
 <!-- Discuss @tbl-q4-coefficients, @tbl-q4-performance, @fig-q4-roc, @fig-q4-pr, @tbl-model-comparison and @fig-roc as relevant. -->
+
+The results suggest that web developers tend to be more widely connected and act as bridges across the network while ML developers tend to be more concentrated and have higher PageRank. The ASE-only model (AUC = 0.819) performed better than the centrality-only model (AUC = 0.705) while combining both did not improve performance (AUC = 0.819). The below plot shows that degree was the strongest predictor of web developers while PageRank was the strongest predictor of ML developers. Moreover, ASE dimensions also provided useful predictive information suggesting that the latent network structure captures much of the network information relevant to predicting developer types. 
 
 # 5. Discussion and Conclusion
 
@@ -143,13 +155,47 @@ Kolaczyk, E. D., \& Csárdi, G. (2014). \textit{Statistical analysis of network 
 
 Leskovec, J., \& Krevl, A. (2014). \textit{SNAP datasets: Stanford large network dataset collection} [Data set]. Stanford University. \url{https://snap.stanford.edu/data/github-social.html}
 
+OpenAI. (2026). \textit{ChatGPT} [Large language model]. \url{https://chatgpt.com/}
+
 Rozemberczki, B., Allen, C., \& Sarkar, R. (2021). Multi-scale attributed node embedding. \textit{Journal of Complex Networks, 9}(2), Article cnab014. \url{https://doi.org/10.1093/comnet/cnab014}
 
 \end{hangparas}
 
 # AI Disclosure Statement
 
+John Whitney used ChatGPT (Open AI). It was used to assist with report organization, methodological review, statistical interpretation, technical writing, and code troubleshooting. It was also used to develop a reproducible Quarto reporting workflow that separates computational analysis from document generation, including exporting analytical results, reproducing tables and figures, and implementing automatic cross-references. Additional assistance included comparing team members' analytical implementations, formatting references, and configuring GitHub for collaborative development.
+
+Josh:
+
+Neil:
+
+The team executed the statistical analyses, reviewed the AI-generated recommendations, and retained responsibility for methodological decisions and interpretation of the results.
+
 # Authors' Contributions
+
+John Whitney
+
+- Initial EDA
+
+- RQ 1, RQ 2, and RQ 5
+
+- Create and format presentation
+
+- Combined individual videos together for presentation
+
+Josh Boehm
+
+- RQ 3
+
+- Set up github page
+
+- Created preliminary report website
+
+Neil Roche
+
+- RQ 4
+
+- Analyzed the impact of spectral clustering on RQ4/RQ5
 
 {{< pagebreak >}}
 
