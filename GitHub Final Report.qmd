@@ -103,6 +103,12 @@ For the comparisons for the second research question, these measures capture dif
 
 <!-- Explain mixing, assortativity and random-label permutation test. -->
 
+To determine whether developers of the same type connect more frequently than expected by chance, we compared the observed frequencies of Web-Web, Web-ML, and ML-ML connections with their expected frequencies under random labeling. This comparison accounts for the unequal proportions of developer types within the network.
+
+We calculated Newman's categorical assortativity coefficient to quantify the extent of same-type mixing while accounting for differences in the proportion of edge endpoints belonging to each developer type. Positive values indicate assortative mixing, whereas negative values indicate disassortative mixing.
+
+To assess statistical significance, we conducted a one-sided permutation test using 999 random permutations of developer labels while preserving the network structure and group sizes. The Monte Carlo p-value was calculated as the proportion of permuted assortativity coefficients at least as large as the observed coefficient, with a correction of one added to both the numerator and denominator. This approach avoids treating individual edges as independent observations. However, it does not preserve the observed relationship between developer type and degree.
+
 ## 3.3 Predictive Modeling (RQ4-RQ5)
 
 <!-- Explain ASE, LASSO, shared validation, and transductive setting. See @tbl-predictor-sets and @fig-spectral-scree. -->
@@ -120,6 +126,12 @@ Web developers exhibited higher connectivity than machine learning developers, w
 Differences between developer types extended beyond degree to all four additional network characteristics. Web developers exhibited approximately twice the median local clustering coefficient of machine learning developers (0.110 versus 0.0545), suggesting more interconnected local neighborhoods. Web developers also exhibited higher median PageRank, betweenness, and eigenvector centrality, with the largest relative differences observed in betweenness (3.57 times) and eigenvector centrality (5.77 times). These findings suggest that web developers tend to occupy more prominent structural positions within the observed network, both in connecting different nodes and in connecting to other central developers. All four comparisons remained statistically significant following Holm adjustment ($p < 0.001$). However, some of these differences may reflect the higher degree observed among web developers rather than distinct associations with developer specialization. Although network dependence limits conventional statistical inference, the consistent descriptive differences across these measures motivate further investigation into developer mixing patterns and the predictive utility of network structure.
 
 ## 4.2 Developer-Type Homophily (RQ3)
+
+Same-type connections accounted for `r fmt(sum(results$rq3$mixing_summary$observed_percent[c(1,3)]))`% of all connections, compared to `r fmt(sum(results$rq3$mixing_summary$expected_percent[c(1,3)]))`% expected under random labeling. As shown in @tbl-mixing, this excess was primarily concentrated among Web-Web connections, while ML-ML connections were only slightly above their random-label expectation.
+
+The observed categorical assortativity coefficient was `r fmt(observed_assortativity, 4)`, indicating positive assortative mixing after accounting for the relative proportions of edge endpoints belonging to each developer type. None of the permuted coefficients should be assumed to exceed the observed value without examining the results. The observed coefficient was met or exceeded by `r sum(permuted_assortativity >= observed_assortativity)` of the 999 permutations, yielding a Monte Carlo p-value of `r fmt((1 + sum(permuted_assortativity >= observed_assortativity))/1000, 3)` (see @tbl-homophily and @fig-permutation).
+
+These findings provide evidence of an association between developer specialization and connection patterns within the observed network. However, differences in connectivity, employer, location, and existing communities may contribute to this association. Therefore, these results do not establish that developer specialization independently influences the formation of same-type connections.
 
 ## 4.3 Predictive Modeling (RQ4–RQ5)
 
@@ -165,7 +177,7 @@ Rozemberczki, B., Allen, C., \& Sarkar, R. (2021). Multi-scale attributed node e
 
 John Whitney used ChatGPT (Open AI). It was used to assist with report organization, methodological review, statistical interpretation, technical writing, and code troubleshooting. It was also used to develop a reproducible Quarto reporting workflow that separates computational analysis from document generation, including exporting analytical results, reproducing tables and figures, and implementing automatic cross-references. Additional assistance included comparing team members' analytical implementations, formatting references, and configuring GitHub for collaborative development.
 
-Josh:
+Josh Boehm used ChatGPT (OpenAI) to assist with statistical interpretation (often conversational and anecdotal), methodological review, coding syntax and its integration of the RQ3 analysis into the final Quarto report.
 
 Neil:
 
