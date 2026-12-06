@@ -151,7 +151,7 @@ knitr::kable(
 )
 ```
 
-Network characteristics provided meaningful predictive information about developer specialization. The ASE-only model achieved a ROC-AUC of 0.8179, substantially outperforming the centrality-only model (0.6991). Combining centrality measures with ASE coordinates produced virtually no improvement in ROC-AUC (0.8180) and a slight reduction in PR-AUC (0.6058 versus 0.6159), suggesting that the spectral representation captures much of the network information relevant to developer classification (@tbl-all-model-performance and @fig-predictive-performance). The network-only model also substantially exceeded the PR-AUC baseline of 0.2583 (@fig-q4-pr).
+Network characteristics provided meaningful predictive information about developer specialization. The ASE-only model achieved a ROC-AUC of 0.8179, substantially outperforming the centrality-only model (0.6991). Combining centrality measures with ASE coordinates produced virtually no improvement in ROC-AUC (0.8180) and a slight reduction in PR-AUC (0.6058 versus 0.6159), suggesting that the spectral representation captures much of the network information relevant to developer classification (@tbl-all-model-performance and @fig-predictive-performance). The network-only model also substantially exceeded the PR-AUC baseline of 0.2583 (@fig-rq4-pr-comparison).
 
 Examination of the standardized LASSO coefficients revealed negative associations between degree and ML classification and positive conditional associations between PageRank and ML classification (@fig-q4-coefficient-comparison). Although web developers exhibited higher median PageRank in the descriptive analysis, the multivariate results suggest that its predictive relationship differs when accounting for other network characteristics.
 
@@ -234,6 +234,47 @@ Neil Roche
 {{< pagebreak >}}
 
 # Appendix
+
+```{r}
+#| label: rq4-appendix-setup
+#| include: false
+
+rq4_models <- c(
+  "Centrality only",
+  "ASE only",
+  "Centrality + ASE"
+)
+
+rq4_colors <- c(
+  "Centrality only" = "#2878A5",
+  "ASE only" = "#D87528",
+  "Centrality + ASE" = "#31844A"
+)
+
+rq4_performance <- results$predictive_performance
+
+rq4_performance <- rq4_performance[
+  match(rq4_models, rq4_performance$Model),
+]
+
+roc_labels <- setNames(
+  sprintf(
+    "%s (AUC = %.3f)",
+    rq4_models,
+    rq4_performance$ROC_AUC
+  ),
+  rq4_models
+)
+
+pr_labels <- setNames(
+  sprintf(
+    "%s (AUC = %.3f)",
+    rq4_models,
+    rq4_performance$PR_AUC
+  ),
+  rq4_models
+)
+```
 
 ## A. Network Overview
 
@@ -345,6 +386,53 @@ ggplot(data.frame(assortativity = permuted_assortativity), aes(assortativity)) +
 
 : Predictor sets for the five LASSO models.
 
+
+```{r}
+#| label: fig-rq4-pr-comparison
+#| fig-cap: "Held-out precision-recall curves comparing the three network-based predictor sets. The dashed line indicates test-set ML prevalence."
+#| fig-width: 6
+#| fig-height: 4
+
+ggplot(
+  results$rq4$pr_comparison_data,
+  aes(x = Recall, y = Precision, color = Model)
+) +
+  geom_hline(
+    yintercept = results$rq4$pr_baseline,
+    linetype = "dashed",
+    color = "gray50"
+  ) +
+  geom_path(linewidth = 0.9) +
+  scale_color_manual(
+    values = rq4_colors,
+    breaks = rq4_models,
+    labels = pr_labels
+  ) +
+  scale_x_continuous(
+    breaks = seq(0, 1, 0.2),
+    limits = c(0, 1),
+    expand = c(0, 0)
+  ) +
+  scale_y_continuous(
+    breaks = seq(0, 1, 0.2),
+    limits = c(0, 1),
+    expand = c(0, 0)
+  ) +
+  labs(
+    title = "RQ4: Precision-recall comparison",
+    x = "Recall",
+    y = "Precision",
+    color = NULL
+  ) +
+  theme_minimal(base_size = 10) +
+  theme(
+    legend.position = "bottom",
+    legend.direction = "vertical",
+    plot.title = element_text(face = "bold")
+  )
+```
+
+
 ```{r}
 #| label: fig-q4-coefficient-comparison
 #| fig-cap: "Standardized LASSO logistic regression coefficients for the three network-based predictor sets. Positive coefficients are associated with ML classification conditional on other predictors."
@@ -424,13 +512,6 @@ legend("topright", c("d = 3", "d = 5 (selected)", "d = 10"),
 coef_table <- results$rq4$coefficients
 names(coef_table) <- c("Predictor", "Coefficient", "Coefficient per training SD")
 kable(coef_table, digits = 4, row.names = FALSE)
-```
-
-```{r}
-#| label: fig-q4-pr
-#| fig-cap: "Held-out precision-recall curve for ML developers; the dashed line marks test-set ML prevalence."
-plot(pr_q4, color = "#2878A5", main = "Question 4: Precision-recall curve")
-abline(h = q4_pr_baseline, lty = 2, col = "gray40")
 ```
 
 ## F. RQ5: Predictive Model Comparison
@@ -558,11 +639,138 @@ The results from the combined model suggest that PageRank (7.98) is the stronges
 
 The ROC curve shows that the ASE-only model achieves an AUC = 0.819, outperforming the centrality-only model (AUC = 0.705), indicating that latent network structure provides more predictive information than traditional centrality measures alone. Combining centrality measures with ASE coordinates does not improve performance (AUC = 0.819), suggesting that the embedding captures much of the structural information relevant to developer types. The ASE-only model therefore achieves the strongest predictive performance while being more parsimonious than the combined model.
 
+
+```{r}
+#| label: fig-rq4-roc-comparison
+#| fig-cap: "Held-out ROC curves comparing the three network-based predictor sets."
+#| fig-width: 6
+#| fig-height: 4
+
+ggplot(
+  results$rq4$roc_comparison_data,
+  aes(x = FPR, y = TPR, color = Model)
+) +
+  geom_abline(
+    intercept = 0,
+    slope = 1,
+    linetype = "dashed",
+    color = "gray60"
+  ) +
+  geom_path(linewidth = 0.9) +
+  scale_color_manual(
+    values = rq4_colors,
+    breaks = rq4_models,
+    labels = roc_labels
+  ) +
+  scale_x_continuous(
+    breaks = seq(0, 1, 0.2),
+    limits = c(0, 1),
+    expand = c(0, 0)
+  ) +
+  scale_y_continuous(
+    breaks = seq(0, 1, 0.2),
+    limits = c(0, 1),
+    expand = c(0, 0)
+  ) +
+  labs(
+    title = "RQ4: ROC curve comparison",
+    x = "False positive rate (1 - Specificity)",
+    y = "True positive rate (Sensitivity)",
+    color = NULL
+  ) +
+  theme_minimal(base_size = 10) +
+  theme(
+    legend.position = "bottom",
+    legend.direction = "vertical",
+    plot.title = element_text(face = "bold")
+  )
+```
+
+
 **PR-AUC**: Because web developers outnumber machine learning developers by about 3-to-1, we also evaluated the Precision-Recall AUC (PR-AUC) which takes into account the imbalance in group size. The network structure only model achieved a PR-AUC of 0.62, substantially higher than the \~0.25 baseline of a random guess and slightly higher than the PR-AUC of 0.61 from the combined model, confirming that the network structure model consistently identifies ML developers despite the skewed dataset.
 
 ### G.5 Adjacency Spectral Embedding:
 
 The below ASE plot compares developers along ASE dimension 1, which is the strongest predictor of web developers, and ASE dimension 4, which is the strongest predictor of ML developers in our ASE-only classification model. Ideally, the nodes from the different developer types would be separate and distinct from each other; however, ML developers (orange) overlap with web developers (blue), suggesting that network structure alone does not produce a clear cut separation between the two developer types. However, ML developers are highly concentrated near the origin, whereas web developers are more spread out across the network. Despite the overlap between groups, the ASE coordinates help distinguish between web and ML developers and provide meaningful predictive information.
+
+
+```{r}
+#| label: fig-ase-1-4
+#| fig-cap: "Projection of developers onto ASE dimensions 1 and 4, colored by developer type."
+#| fig-width: 6
+#| fig-height: 4.2
+
+ggplot(
+  results$rq4$ase_plot_data,
+  aes(
+    x = ASE_Dim1,
+    y = ASE_Dim4,
+    color = developer
+  )
+) +
+  geom_point(
+    alpha = 0.25,
+    size = 0.7
+  ) +
+  scale_color_manual(values = type_colors) +
+  labs(
+    title = "Adjacency spectral embedding",
+    subtitle = "Dimensions 1 and 4",
+    x = "ASE dimension 1",
+    y = "ASE dimension 4",
+    color = "Developer type"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    legend.position = "bottom",
+    plot.title = element_text(face = "bold")
+  ) +
+  guides(
+    color = guide_legend(
+      override.aes = list(alpha = 1, size = 3)
+    )
+  )
+```
+
+
+```{r}
+#| label: fig-ase-5-4
+#| fig-cap: "Projection of developers onto ASE dimensions 5 and 4, colored by developer type."
+#| fig-width: 6
+#| fig-height: 4.2
+
+ggplot(
+  results$rq4$ase_plot_data,
+  aes(
+    x = ASE_Dim5,
+    y = ASE_Dim4,
+    color = developer
+  )
+) +
+  geom_point(
+    alpha = 0.25,
+    size = 0.7
+  ) +
+  scale_color_manual(values = type_colors) +
+  labs(
+    title = "Adjacency spectral embedding",
+    subtitle = "Dimensions 5 and 4",
+    x = "ASE dimension 5",
+    y = "ASE dimension 4",
+    color = "Developer type"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    legend.position = "bottom",
+    plot.title = element_text(face = "bold")
+  ) +
+  guides(
+    color = guide_legend(
+      override.aes = list(alpha = 1, size = 3)
+    )
+  )
+```
+
 
 ### G.6 Findings
 
