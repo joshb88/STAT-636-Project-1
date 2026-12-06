@@ -567,8 +567,18 @@ The profile-only, network-only, and combined models above use identical held-out
 #| label: fig-roc
 #| fig-cap: "Test-set ROC curves for the three predictor sets."
 roc_colors <- c("#2878A5", "#D87528", "#31844A")
-plot(roc_objects[[1]], col = roc_colors[1], lwd = 2, legacy.axes = TRUE,
-     main = "Predicting ML developer labels")
+plot(
+  roc_objects[[1]],
+  col = roc_colors[1],
+  lwd = 2,
+  legacy.axes = TRUE,
+  xlim = c(1, 0),
+  ylim = c(0, 1),
+  asp = NA,
+  xaxs = "i",
+  yaxs = "i",
+  main = "Predicting ML developer labels"
+)
 for (i in 2:3) lines(roc_objects[[i]], col = roc_colors[i], lwd = 2)
 legend("bottomright", sprintf("%s (AUC %.3f)", names(test_auc), test_auc),
        col = roc_colors, lwd = 2, bty = "n", cex = 0.8)
@@ -604,7 +614,172 @@ The first render requires internet access for the SNAP download. Required R pack
 sessionInfo()
 ```
 
+<!-- Additional Graphs/Analysis -->
+```{r}
+#| label: rq4-additional-models
+#| include: false
 
+# Separate the existing network predictors
+centrality_matrix <- network_matrix[, 1:5, drop = FALSE]
+spectral_matrix <- network_matrix[, -(1:5), drop = FALSE]
+
+# RQ4 predictor sets
+rq4_matrices <- list(
+  "Centrality only" = centrality_matrix,
+  "ASE only" = spectral_matrix,
+  "Centrality + ASE" = network_matrix
+)
+
+# Fit the two additional models using the existing
+# training partition and cross-validation folds
+rq4_additional_fits <- lapply(
+  rq4_matrices[1:2],
+  function(x) {
+    cv.glmnet(
+      x = x[train_index, , drop = FALSE],
+      y = y_train,
+      family = "binomial",
+      alpha = 1,
+      type.measure = "auc",
+      foldid = fold_id,
+      standardize = TRUE
+    )
+  }
+)
+
+# Reuse the existing network-only model
+rq4_fits <- c(
+  rq4_additional_fits,
+  list("Centrality + ASE" = fits[["Network only"]])
+)
+```
+
+
+```{r}
+#| label: rq4-rq5-performance-comparison
+#| include: false
+
+# Predictions from the two additional RQ4 models
+rq4_additional_probs <- lapply(
+  names(rq4_additional_fits),
+  function(model_name) {
+    as.numeric(predict(
+      rq4_additional_fits[[model_name]],
+      newx = rq4_matrices[[model_name]][
+        test_index, , drop = FALSE
+      ],
+      s = "lambda.min",
+      type = "response"
+    ))
+  }
+)
+
+names(rq4_additional_probs) <- names(rq4_additional_fits)
+
+# Assemble predictions for all five distinct models
+all_model_probs <- list(
+  "Centrality only" =
+    rq4_additional_probs[["Centrality only"]],
+
+  "ASE only" =
+    rq4_additional_probs[["ASE only"]],
+
+  "Centrality + ASE" =
+    as.numeric(test_probabilities[["Network only"]]),
+
+  "Profile only" =
+    as.numeric(test_probabilities[["Profile only"]]),
+
+  "Profile + network" =
+    as.numeric(test_probabilities[["Combined"]])
+)
+
+# Convert the outcome to binary numeric labels
+y_test_binary <- as.numeric(as.character(y_test))
+
+stopifnot(
+  all(y_test_binary %in% c(0, 1)),
+  all(lengths(all_model_probs) == length(y_test_binary))
+)
+
+# Calculate ROC-AUC
+all_roc_auc <- vapply(
+  all_model_probs,
+  function(prob) {
+    as.numeric(pROC::auc(pROC::roc(
+      y_test_binary,
+      prob,
+      levels = c(0, 1),
+      direction = "<",
+      quiet = TRUE
+    )))
+  },
+  numeric(1)
+)
+
+# Calculate PR-AUC
+all_pr_auc <- vapply(
+  all_model_probs,
+  function(prob) {
+    PRROC::pr.curve(
+      scores.class0 = prob[y_test_binary == 1],
+      scores.class1 = prob[y_test_binary == 0],
+      curve = FALSE
+    )$auc.integral
+  },
+  numeric(1)
+)
+
+# Combined performance table
+all_model_performance <- data.frame(
+  Model = names(all_model_probs),
+  ROC_AUC = unname(all_roc_auc),
+  PR_AUC = unname(all_pr_auc)
+)
+```
+
+
+```{r}
+#| label: rq4-coefficient-comparison
+#| include: false
+
+rq4_coefficient_comparison <- do.call(
+  rbind,
+  lapply(names(rq4_fits), function(model_name) {
+
+    fit <- rq4_fits[[model_name]]
+    x <- rq4_matrices[[model_name]]
+
+    coefficients <- as.matrix(
+      coef(fit, s = "lambda.min")
+    )
+
+    predictor_names <- rownames(coefficients)[-1]
+
+    # Training-set standard deviations
+    training_sd <- apply(
+      x[train_index, , drop = FALSE],
+      2,
+      sd
+    )
+
+    raw_coefficients <- coefficients[-1, 1]
+
+    data.frame(
+      Model = model_name,
+      Predictor = predictor_names,
+      Coefficient = as.numeric(raw_coefficients),
+      Standardized = as.numeric(
+        raw_coefficients * training_sd[predictor_names]
+      )
+    )
+  })
+)
+
+stopifnot(!anyNA(rq4_coefficient_comparison$Standardized))
+```
+
+<!-- EXPORT TO REPORT QMD -->
 ```{r}
 #| label: export-final-report
 #| include: false
@@ -693,6 +868,14 @@ final_report_data <- list(
     session_info = sessionInfo()
   )
 )
+
+# Additional RQ4 model comparison results
+final_report_data$rq4$coefficient_comparison <-
+  rq4_coefficient_comparison
+
+# Combined RQ4/RQ5 predictive performance
+final_report_data$predictive_performance <-
+  all_model_performance
 
 # Create results directory if needed
 dir.create("report_results", showWarnings = FALSE)
