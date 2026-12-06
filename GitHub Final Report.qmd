@@ -93,9 +93,9 @@ Node attributes include anonymized binary features derived from location, reposi
 
 ## 3.1 Structural Differences (RQ1-RQ2)
 
-The initial aspect of our analysis plan is comparing the degree, clustering, and centrality for all nodes. A developer’s degree is the number of other developers to whom they are connected. We also measured local clustering (the fraction of possible neighbor-to-neighbor connections present) along with PageRank (a ranking factor that indicates how much "importance" or "random-walk traffic" flows into them from other well-connected node), betweenness (how often a node sits on the shortest paths between other pairs of nodes in a network), and eigenvector centrality (a node's influence in a network based on how central its neighbors are). These descriptive measures are meant to contextualize other findings later in this report, rather than provide a definitive answer on the structure of this dataset.
+The initial aspect of our analysis plan is comparing the degree, clustering, and centrality for all nodes. A developer’s degree is the number of other developers to whom they are connected. We also measured local clustering (the fraction of possible neighbor-to-neighbor connections present) along with PageRank (a ranking factor that indicates how much "importance" or "random-walk traffic" flows into them from other well-connected nodes), betweenness (how often a node sits on the shortest paths between other pairs of nodes in a network), and eigenvector centrality (a node's influence in a network based on how central its neighbors are). These descriptive measures are meant to contextualize other findings later in this report, rather than provide a definitive answer on the structure of this dataset.
 
-For the comparison of degree, we summarized our results separately by developer type and use a logarithmic scale in the plot to display the long upper tail. The Wilcoxon rank-sum test does not require normally distributed observations. Given the highly skewed degree distributions, we used this test to compare the two developer groups. The Wilcoxon test is not generally a test of medians alone; the log transformation does not guarantee normality. Because Welch's test compares the means on the log-transformed degree scale without assuming they have equal variances or equal sample sizes, we used this test as a secondary test of comparison. Both procedures assume independent observations, an assumption that may fail for connected developers. Their conventional p-values therefore require caution.
+For the comparison of degree, we summarized our results separately by developer type and used a logarithmic scale in @fig-degree to display the long upper tail. The Wilcoxon rank-sum test does not require normally distributed observations. Given the highly skewed degree distributions, we used this test to compare the two developer groups. The Wilcoxon test is not generally a test of medians alone; the log transformation does not guarantee normality. Because Welch's test compares the means on the log-transformed degree scale without assuming they have equal variances or equal sample sizes, we used this test as a secondary test of comparison. Both procedures assume independent observations, an assumption that may fail for connected developers. Their conventional p-values therefore require caution.
 
 For the comparisons for the second research question, these measures capture different aspects of local cohesion and network position. Local clustering is assigned zero for nodes with fewer than two neighbors. Holm adjustment addresses the four comparisons within this section, but does not correct network dependence. We also treat these results as exploratory evidence about the observed graph.
 
@@ -107,17 +107,15 @@ We calculated Newman's categorical assortativity coefficient to quantify the ext
 
 To assess statistical significance, we conducted a one-sided permutation test using 999 random permutations of developer labels while preserving the network structure and group sizes. The Monte Carlo p-value was calculated as the proportion of permuted assortativity coefficients at least as large as the observed coefficient, with a correction of one added to both the numerator and denominator. This approach avoids treating individual edges as independent observations. However, it does not preserve the observed relationship between developer type and degree.
 
-To determine whether developers of the same type connect more frequently than expected by chance, we compared the observed frequencies of Web-Web, Web-ML, and ML-ML connections with their expected frequencies under random labeling. This comparison accounts for the unequal proportions of developer types within the network.
-
-We calculated Newman's categorical assortativity coefficient to quantify the extent of same-type mixing while accounting for differences in the proportion of edge endpoints belonging to each developer type. Positive values indicate assortative mixing, whereas negative values indicate disassortative mixing.
-
-To assess statistical significance, we conducted a one-sided permutation test using 999 random permutations of developer labels while preserving the network structure and group sizes. The Monte Carlo p-value was calculated as the proportion of permuted assortativity coefficients at least as large as the observed coefficient, with a correction of one added to both the numerator and denominator. This approach avoids treating individual edges as independent observations. However, it does not preserve the observed relationship between developer type and degree.
-
 ## 3.3 Predictive Modeling (RQ4-RQ5)
 
 <!-- Explain ASE, LASSO, shared validation, and transductive setting. See @tbl-predictor-sets and @fig-spectral-scree. -->
 
-We used Lasso logistic regression to predict whether a user is a web or ML developer using network centrality measures, ASE coordinates, and a combination of both. We used a 70/30 train/test split and cross-validation within the training set to select lambda. We standardized the predictors using the training data and used the same standardization parameters to the test data. Since our goal was to predict developer types within an existing network, we kept the full network structure when calculating centrality measures and ASE coordinates withholding the test labels. We evaluated the models using a separate test set.
+One of the primary goals of this project was to identify whether developers specialize in machine learning or web development based on their network characteristics. We divided this investigation into two parts: first, we assessed predictive performance using network characteristics and structure alone. We then compared this performance with that of models using profile attributes and investigated whether incorporating network information improved classification beyond profile attributes alone.
+
+To investigate prediction using network information, we used LASSO logistic regression to compare three sets of predictors: network centrality measures, adjacency spectral embedding (ASE) coordinates, and a combination of both. Based on the observed decline in absolute adjacency eigenvalues, we retained five ASE dimensions as a compromise between capturing network structure and limiting model complexity (@fig-spectral-scree). We used a stratified 70/30 train/test split and cross-validation within the training set to select the regularization parameter, $\lambda$. Predictor standardization was incorporated into the model-fitting process. Since our goal was to predict developer types within an existing network, we retained the full network structure when calculating centrality measures and ASE coordinates while withholding the test labels from model fitting. Predictive performance was evaluated on the held-out test set using ROC-AUC and precision-recall AUC (PR-AUC).
+
+To assess the additional predictive value of network information, we extended this framework to incorporate the 4,005 encoded profile features, represented as a sparse binary matrix. LASSO regularization was particularly useful in this high-dimensional setting because it allows for simultaneous coefficient estimation and feature selection. We compared three models using profile attributes alone, network-derived predictors alone, and both sets of predictors combined. The predictor sets used across both research questions are summarized in @tbl-predictor-sets. Identical training/test partitions and cross-validation folds were used across models to maintain comparability. The difference in held-out ROC-AUC between the combined and profile-only models was used to assess the incremental predictive value of network information. Differences in held-out predictive performance were treated as descriptive rather than as formal evidence of improvement across repeated samples.
 
 # 4. Results
 
@@ -137,23 +135,39 @@ These findings provide evidence of an association between developer specializati
 
 ## 4.3 Predictive Modeling (RQ4–RQ5)
 
-<!-- Discuss @tbl-q4-coefficients, @tbl-q4-performance, @fig-q4-roc, @fig-q4-pr, @tbl-model-comparison and @fig-roc as relevant. -->
+```{r}
+#| label: tbl-all-model-performance
+#| tbl-cap: "Held-out predictive performance across RQ4 and RQ5."
 
-The results suggest that web developers tend to be more widely connected and act as bridges across the network while ML developers tend to be more concentrated and have higher PageRank. The ASE-only model (AUC = 0.819) performed better than the centrality-only model (AUC = 0.705) while combining both did not improve performance (AUC = 0.819). The below plot shows that degree was the strongest predictor of web developers while PageRank was the strongest predictor of ML developers. Moreover, ASE dimensions also provided useful predictive information suggesting that the latent network structure captures much of the network information relevant to predicting developer types. 
+knitr::kable(
+  results$predictive_performance,
+  col.names = c(
+    "Predictor set",
+    "ROC-AUC",
+    "PR-AUC"
+  ),
+  digits = 4,
+  row.names = FALSE
+)
+```
+
+Network characteristics provided meaningful predictive information about developer specialization. The ASE-only model achieved a ROC-AUC of 0.8179, substantially outperforming the centrality-only model (0.6991). Combining centrality measures with ASE coordinates produced virtually no improvement in ROC-AUC (0.8180) and a slight reduction in PR-AUC (0.6058 versus 0.6159), suggesting that the spectral representation captures much of the network information relevant to developer classification (@tbl-all-model-performance and @fig-predictive-performance). The network-only model also substantially exceeded the PR-AUC baseline of 0.2583 (@fig-q4-pr).
+
+Examination of the standardized LASSO coefficients revealed negative associations between degree and ML classification and positive conditional associations between PageRank and ML classification (@fig-q4-coefficient-comparison). Although web developers exhibited higher median PageRank in the descriptive analysis, the multivariate results suggest that its predictive relationship differs when accounting for other network characteristics.
+
+Profile attributes alone demonstrated stronger predictive performance than network-derived characteristics, achieving a ROC-AUC of 0.8986 compared with 0.8180 for the network-only model (@fig-roc). Incorporating both sets of predictors increased ROC-AUC to 0.9026 and PR-AUC from 0.7904 to 0.7965. These modest improvements suggest limited incremental predictive value when profile attributes are already available.
+
+Collectively, these findings suggest that latent network structure contains substantial information about developer specialization, but that some of this predictive information may already be represented in the supplied profile attributes. The incremental benefit of network information was limited under the evaluated modeling framework.
 
 # 5. Discussion and Conclusion
 
-The report separates descriptive group differences, random-label evidence about homophily, and predictive comparisons. These answer related but distinct questions. Conventional node-level tests and random train/test splits require particular care because developers are connected.
+Overall, our analysis demonstrates that web and ML developers occupy different structural positions and exhibit different connection patterns within the observed GitHub network. Web developers tended to have greater connectivity, more interconnected local neighborhoods, and higher centrality. We also found evidence of homophily, particularly among web developers, relative to random-label expectations.
 
-The next analysis priorities are:
+These structural differences provided meaningful predictive information about developer specialization. Adjacency spectral embedding substantially outperformed traditional centrality measures alone, while combining the two yielded little additional predictive improvement. Although profile attributes were the strongest standalone predictor set, incorporating network information produced the highest observed predictive performance. However, the magnitude of this improvement was modest, suggesting that profile attributes may already capture some information reflected in network structure.
 
-- Assess homophily conditional on degree
+Several limitations qualify these findings. Network dependence limits conventional statistical inference, and our predictive evaluation concerns developers within an existing network rather than generalization to previously unseen networks. Furthermore, the anonymized profile features limit substantive interpretation of individual predictors, and the analysis reflects a 2019 snapshot of GitHub.
 
-- Evaluate model stability with splits that reflect the intended prediction setting
-
-- Examine minority-class performance.
-
-Note that our conclusions concern the observed 2019 network rather than all GitHub users or current developer behavior.
+Future work could investigate homophily while accounting for degree, evaluate predictive stability across alternative validation schemes, and examine whether these findings persist across different networks and time periods. Collectively, our findings demonstrate the value of examining both individual attributes and latent network structure when studying developer specialization.
 
 {{< pagebreak >}}
 
@@ -181,7 +195,7 @@ John Whitney used ChatGPT (Open AI). It was used to assist with report organizat
 
 Josh Boehm used ChatGPT (OpenAI) to assist with statistical interpretation (often conversational and anecdotal), methodological review, coding syntax and its integration of the RQ3 analysis into the final Quarto report.
 
-Neil:
+Neil Roche used Google Gemini was used to assist with investigating project ideas and feasibility, understanding network analysis concepts and methods, making revisions to writing, and troubleshooting R code.
 
 The team executed the statistical analyses, reviewed the AI-generated recommendations, and retained responsibility for methodological decisions and interpretation of the results.
 
@@ -197,19 +211,25 @@ John Whitney
 
 - Combined individual videos together for presentation
 
+- Contributed to the final report (especially notable on data and network construction, methodology, results, and conclusion)
+
 Josh Boehm
 
 - RQ 3
 
 - Set up github page
 
-- Created preliminary report website
+- Created preliminary report website, which was the basis of the presentation and final report
+
+- Contributed to the final report (especially notable on methodology and results)
 
 Neil Roche
 
 - RQ 4
 
-- Analyzed the impact of spectral clustering on RQ4/RQ5
+- Contributed to project proposal
+
+- Contributed to the final report (especially notable on introduction, methodology, results, and conclusion)
 
 {{< pagebreak >}}
 
@@ -315,6 +335,78 @@ ggplot(data.frame(assortativity = permuted_assortativity), aes(assortativity)) +
 
 ## E. RQ4: Network-Only Classification
 
+| Model | Predictors |
+|---|---|
+| Centrality only | Five centrality and connectivity measures |
+| ASE only | Five ASE coordinates |
+| Centrality + ASE | All ten network-derived predictors |
+| Profile only | 4,005 binary profile features |
+| Profile + network | All profile and network-derived predictors |
+
+: Predictor sets for the five LASSO models. {#tbl-predictor-sets}
+
+```{r}
+#| label: fig-q4-coefficient-comparison
+#| fig-cap: "Standardized LASSO logistic regression coefficients for the three network-based predictor sets. Positive coefficients are associated with ML classification conditional on other predictors."
+#| fig-width: 6.5
+#| fig-height: 3.8
+
+coef_plot <- results$rq4$coefficient_comparison
+
+coef_plot <- subset(
+  coef_plot,
+  Standardized != 0
+)
+
+coef_plot$Model <- factor(
+  coef_plot$Model,
+  levels = c(
+    "Centrality only",
+    "ASE only",
+    "Centrality + ASE"
+  )
+)
+
+coef_plot$Direction <- ifelse(
+  coef_plot$Standardized > 0,
+  "Positive (ML)",
+  "Negative (ML)"
+)
+
+ggplot(
+  coef_plot,
+  aes(
+    x = Predictor,
+    y = Standardized,
+    fill = Direction
+  )
+) +
+  geom_col(width = 0.7) +
+  geom_hline(yintercept = 0, color = "gray40") +
+  coord_flip() +
+  facet_wrap(
+    ~ Model,
+    nrow = 1,
+    scales = "free_y"
+  ) +
+  scale_fill_manual(
+    values = c(
+      "Negative (ML)" = "#2878A5",
+      "Positive (ML)" = "#D87528"
+    )
+  ) +
+  labs(
+    x = NULL,
+    y = "Log-odds coefficient per training SD",
+    fill = NULL
+  ) +
+  theme_minimal(base_size = 9) +
+  theme(
+    legend.position = "bottom",
+    strip.text = element_text(face = "bold")
+  )
+```
+
 ```{r}
 #| label: fig-spectral-scree
 #| fig-cap: "The 40 largest absolute adjacency eigenvalues, with candidate embedding dimensions."
@@ -326,36 +418,12 @@ legend("topright", c("d = 3", "d = 5 (selected)", "d = 10"),
        col = c("firebrick", "forestgreen", "blue"), lty = 2, bty = "n")
 ```
 
-| Model | Predictors |
-|------------------------------------|------------------------------------|
-| Profile only | Supplied binary profile features |
-| Network only | Degree, clustering, PageRank, betweenness, eigenvector centrality, five ASE coordinates |
-| Combined | Both sets of predictors |
-
-: Predictor sets for the three LASSO models.
-
 ```{r}
 #| label: tbl-q4-coefficients
 #| tbl-cap: "Network-only lasso coefficients; zero indicates a predictor excluded by the penalty."
 coef_table <- results$rq4$coefficients
 names(coef_table) <- c("Predictor", "Coefficient", "Coefficient per training SD")
 kable(coef_table, digits = 4, row.names = FALSE)
-```
-
-```{r}
-#| label: tbl-q4-performance
-#| tbl-cap: "Held-out network-only performance, treating ML as the positive class."
-kable(data.frame(
-  Measure = c("Test ROC-AUC", "Test PR-AUC", "Test ML prevalence (PR baseline)"),
-  Value = c(results$rq4$roc_auc, results$rq4$pr_auc, q4_pr_baseline)
-), digits = 4, row.names = FALSE)
-```
-
-```{r}
-#| label: fig-q4-roc
-#| fig-cap: "Held-out ROC curve for the network-only model."
-plot(roc_objects[["Network only"]], col = "#D87528", lwd = 2,
-     legacy.axes = TRUE, main = "Question 4: Network-only ROC curve")
 ```
 
 ```{r}
@@ -383,3 +451,124 @@ for (i in 2:3) lines(roc_objects[[i]], col = roc_colors[i], lwd = 2)
 legend("bottomright", sprintf("%s (AUC %.3f)", names(test_auc), test_auc),
        col = roc_colors, lwd = 2, bty = "n", cex = 0.8)
 ```
+
+
+```{r}
+#| label: fig-predictive-performance
+#| fig-cap: "Held-out ROC-AUC and PR-AUC across the five predictor sets examined in RQ4 and RQ5."
+#| fig-width: 6.5
+#| fig-height: 2.8
+
+performance <- results$predictive_performance
+
+model_order <- c(
+  "Centrality only",
+  "ASE only",
+  "Centrality + ASE",
+  "Profile only",
+  "Profile + network"
+)
+
+performance_long <- rbind(
+  data.frame(
+    Model = performance$Model,
+    Metric = "ROC-AUC",
+    AUC = performance$ROC_AUC
+  ),
+  data.frame(
+    Model = performance$Model,
+    Metric = "PR-AUC",
+    AUC = performance$PR_AUC
+  )
+)
+
+performance_long$Model <- factor(
+  performance_long$Model,
+  levels = rev(model_order)
+)
+
+ggplot(
+  performance_long,
+  aes(x = Model, y = AUC, fill = Metric)
+) +
+  geom_col(
+    position = position_dodge(width = 0.8),
+    width = 0.7
+  ) +
+  geom_text(
+    aes(label = sprintf("%.3f", AUC)),
+    position = position_dodge(width = 0.8),
+    hjust = -0.15,
+    size = 2.8
+  ) +
+  coord_flip() +
+  scale_y_continuous(
+    limits = c(0, 1.08),
+    breaks = seq(0, 1, 0.25)
+  ) +
+  scale_fill_manual(
+    values = c(
+      "ROC-AUC" = "#2878A5",
+      "PR-AUC" = "#D87528"
+    )
+  ) +
+  labs(
+    x = NULL,
+    y = "Area under the curve",
+    fill = NULL
+  ) +
+  theme_minimal(base_size = 9) +
+  theme(legend.position = "bottom")
+```
+
+## G. RQ4: Detailed Analysis
+Question 04: Can a developer’s network characteristics help predict whether they are a web or machine learning developer?
+
+### G.1 Overview
+
+We want to better understand whether a person’s network characteristics and network structure can help predict whether someone is a web or machine learning developer. To do so, we constructed a dataset where each node is a developer and each predictor is derived from network centrality measures such as degree, clustering coefficient, betweenness centrality, and eigenvector centrality. Additionally, we computed spectral embedding coordinates derived from singular value decomposition to understand whether the GitHub network structure can help us distinguish between web and ML developers. We then fit a classification model (Lasso logistic regression) to predict whether the node is a web or ML developer. 
+
+### G.2 Methodology
+
+We used a Lasso logistic regression to address collinearity and redundancy among predictors and maintain consistency with our later analysis where the feature set (e.g., location, repositories starred) is high dimensional (p = 4,005). Moreover, a positive assortativity coefficient 0.3778 suggests that developers tend to connect with other developers of the same type. This finding supports investigating the use of centrality measures and network topology as predictors of developer type. 
+
+We used a stratified 70/30 train/test split to maintain the proportion of each developer type across both sets. Since our analysis focuses on predicting developer types within the GitHub network, we retained the full network structure when calculating centrality measures and adjacency spectral embedding (ASE) coordinates. The developer labels were divided into training and test sets. We standardized the predictors using the training data and applied the training standardization parameters to the test data. We used cross-validation to select lambda and evaluated the model using a separate test set.
+
+### G.3 Choosing the ASE dimensions
+
+To construct the spectral coordinates we needed to decide on the right number of dimensions (eigenvalues/eigenvectors) for our singular value decomposition (and ultimately our adjacency spectral embedding (ASE)). We employed a Scree plot which ranks every dimension by how much structural weight or importance it carries. The Scree plot shows that d = 5 (the green line) has a noticeable elbow and provides a reasonable balance between capturing network structure and avoiding unnecessary model complexity. Beyond five dimensions, the eigenvalues decline more gradually, suggesting diminishing returns from adding additional dimensions. In fact, d = 10 was only marginally better at capturing structural variance, yet much more complex than d = 5. Furthermore, we ran the same model (centrality measures + network structure) across dimension choices (d = 3, d = 5, d = 10) to observe the AUC for each. As a result, d = 5 performs about as well as d = 10, with our model correctly ranking a randomly chosen ML developer higher than a randomly chosen web developer 81.9 percent of the time (AUC = 0.819).
+
+
+Interpreting the Lasso logistic regression
+We employ three models to predict web versus ML developers. The first model restricts the predictors to include only network centralities such as degree, betweenness, eigenvector centrality, clustering coefficient, and PageRank. The second model restricts the predictors to include only ASE coordinates with five dimensions based on the Scree plot. And the third model combines the network centralities and the ASE coordinates. All predictors were standardized before fitting the Lasso, so we can safely compare across coefficients. We used AUC and PR-AUC to measure performance of each model.
+
+Model A: Network Centralities Only: The coefficient plot shows the log-odds coefficients from the Lasso logistic regression model restricting predictors to network centralities only. Since we are predicting ML developers (ML = 1, web = 0), a positive coefficient means that the feature strongly predicts a ML developer while a negative coefficient indicates that the feature strongly predicts a web developer. The results suggest PageRank (17.86) is the strongest predictor of ML developers, indicating that despite ML developers tending to have fewer connections than web developers, the connections they do have may be with highly influential and important individuals within the network. In contrast, degree (-15.80) is the strongest predictor of web developers indicating that they tend to have many connections across the network. Moreover, betweenness (-8.38) is highly predictive of web developers indicating that they tend to act as bridges between different sub-communities. Similarly the eigenvector centrality (-1.20) is a substantial predictor of web developers indicating that they tend to connect with other highly connected users within the GitHub network. 
+
+Since the GitHub network is an undirected network, PageRank and eigenvector centrality are strongly related, yet differ in their interpretation. More specifically, PageRank measures the importance of a user by considering the importance of the users connected to them, while accounting for how many connections those users have. In contrast, eigenvector centrality measures a user's importance based purely on the eigenvector centrality of the users connected to them - that is, connections to highly central users contribute to one's own centrality scores without being penalized for the degree of those neighbors.
+
+The coefficient for PageRank (17.86) can be interpreted as follows: holding other factors constant, the log-odds of the user being an ML developer increases by 17.86 for every one standard deviation increase in PageRank.
+
+Model B: ASE Coordinates Only: The coefficient plot shows the log-odds coefficients from the Lasso logistic regression model using the five ASE coordinates only. ASE dimension 1 (-4.95) is the strongest predictor of web developers. The first ASE dimension may capture variation associated with node degree and network volume, which could explain its strong association with web developers, given that web developers tend to have more connections across the network relative to ML developers. In contrast, ASE dimension 4 (1.41) is the strongest predictor of ML developers, suggesting that this latent dimension captures structural variation associated with ML developer membership.
+
+Model C: Combined Network Centralities + ASE Coordinates: The coefficient plot shows the log-odds coefficients from the Lasso logistic regression model using both network centralities and the five ASE dimensions. The results show that Dimension 1 was dropped from the model. This is because Lasso shrinks redundant or highly correlated features to zero. As mentioned earlier, ASE Dimension 1 is strongly correlated with our degree metrics, resulting in the Lasso regression removing it from the model.
+
+The higher latent dimensions remain in the model, indicating that the latent spatial coordinates derived from the ASE are important for predicting ML and web developers. Among the remaining latent dimensions, Dimension 5 (-3.1728) is the strongest latent predictor of web developers, while Dimension 4 (1.9375) is the strongest latent predictor of ML developers.
+
+The results from the combined model suggest that PageRank (7.98) is the strongest predictor of ML developers among all predictors in the model, with ASE Dimension 4 (1.94) and Dimension 3 (1.12) also positively predicting ML developers. Conversely, degree is the strongest predictor of web developers, with eigenvector centrality, ASE Dimension 5, and betweenness also being strong predictors of web developers.
+
+### G.4 Model Performance
+
+The ROC curve shows that the ASE-only model achieves an AUC = 0.819, outperforming the centrality-only model (AUC = 0.705), indicating that latent network structure provides more predictive information than traditional centrality measures alone. Combining centrality measures with ASE coordinates does not improve performance (AUC = 0.819), suggesting that the embedding captures much of the structural information relevant to developer types. The ASE-only model therefore achieves the strongest predictive performance while being more parsimonious than the combined model.
+
+PR-AUC: Because web developers outnumber machine learning developers by about 3-to-1, we also evaluated the Precision-Recall AUC (PR-AUC) which takes into account the imbalance in group size. The network structure only model achieved a PR-AUC of 0.62, substantially higher than the ~0.25 baseline of a random guess and slightly higher than the PR-AUC of 0.61 from the combined model, confirming that the network structure model consistently identifies ML developers despite the skewed dataset.
+
+### G.5 Adjacency Spectral Embedding:
+
+The below ASE plot compares developers along ASE dimension 1, which is the strongest predictor of web developers, and ASE dimension 4, which is the strongest predictor of ML developers in our ASE-only classification model. Ideally, the nodes from the different developer types would be separate and distinct from each other; however, ML developers (orange) overlap with web developers (blue), suggesting that network structure alone does not produce a clear cut separation between the two developer types. However, ML developers are highly concentrated near the origin, whereas web developers are more spread out across the network. Despite the overlap between groups, the ASE coordinates help distinguish between web and ML developers and provide meaningful predictive information.
+
+### G.6 Findings
+
+Web developers tend to be more widely connected and occupy important positions as hubs and bridges within the network. In contrast, ML developers appear to be more concentrated in locally interconnected groups and are associated with higher PageRank.
+
+More importantly, the ASE coordinates provide stronger predictive performance than centrality measures alone (AUC of 0.819 compared with 0.705). Combining both sets of predictors does not further improve performance, suggesting that ASE captures much of the network information relevant to predicting developer type.
+
