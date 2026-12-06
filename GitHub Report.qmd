@@ -740,6 +740,98 @@ all_model_performance <- data.frame(
 
 
 ```{r}
+#| label: rq4-comparative-curves
+#| include: false
+
+rq4_model_names <- c(
+  "Centrality only",
+  "ASE only",
+  "Centrality + ASE"
+)
+
+rq4_probs <- all_model_probs[rq4_model_names]
+
+# ROC curve objects
+rq4_roc_objects <- lapply(
+  rq4_probs,
+  function(prob) {
+    pROC::roc(
+      response = y_test_binary,
+      predictor = prob,
+      levels = c(0, 1),
+      direction = "<",
+      quiet = TRUE
+    )
+  }
+)
+
+# Precision-recall curve objects
+rq4_pr_objects <- lapply(
+  rq4_probs,
+  function(prob) {
+    PRROC::pr.curve(
+      scores.class0 = prob[y_test_binary == 1],
+      scores.class1 = prob[y_test_binary == 0],
+      curve = TRUE
+    )
+  }
+)
+
+# Convert ROC curves into plotting data
+rq4_roc_data <- do.call(
+  rbind,
+  lapply(names(rq4_roc_objects), function(m) {
+    obj <- rq4_roc_objects[[m]]
+
+    data.frame(
+      Model = m,
+      FPR = 1 - obj$specificities,
+      TPR = obj$sensitivities
+    )
+  })
+)
+
+# Convert PR curves into plotting data
+rq4_pr_data <- do.call(
+  rbind,
+  lapply(names(rq4_pr_objects), function(m) {
+    obj <- rq4_pr_objects[[m]]
+
+    data.frame(
+      Model = m,
+      Recall = obj$curve[, 1],
+      Precision = obj$curve[, 2]
+    )
+  })
+)
+```
+
+
+```{r}
+#| label: rq4-ase-plotting-data
+#| include: false
+
+ase_columns <- paste0("ASE_Dim", 1:5)
+
+stopifnot(
+  all(ase_columns %in% colnames(network_matrix)),
+  nrow(network_matrix) == nrow(eda_df)
+)
+
+ase_plot_data <- data.frame(
+  developer = eda_df$developer,
+  as.data.frame(
+    network_matrix[, ase_columns, drop = FALSE]
+  )
+)
+
+stopifnot(
+  nrow(ase_plot_data) == 37700,
+  !anyNA(ase_plot_data)
+)
+```
+
+```{r}
 #| label: rq4-coefficient-comparison
 #| include: false
 
@@ -876,6 +968,16 @@ final_report_data$rq4$coefficient_comparison <-
 # Combined RQ4/RQ5 predictive performance
 final_report_data$predictive_performance <-
   all_model_performance
+
+# Additional RQ4 visualization data
+final_report_data$rq4$roc_comparison_data <-
+  rq4_roc_data
+
+final_report_data$rq4$pr_comparison_data <-
+  rq4_pr_data
+
+final_report_data$rq4$ase_plot_data <-
+  ase_plot_data
 
 # Create results directory if needed
 dir.create("report_results", showWarnings = FALSE)
